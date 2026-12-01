@@ -9,41 +9,88 @@ import { toast } from "react-toastify";
 import useFetch from "../hooks/useFetch";
 import BASE_URL from "../utils/config";
 import { AuthContext } from "../context/AuthContext";
+import axios from "axios";
 
 const TourDetails = () => {
   const { user } = useContext(AuthContext);
   const reviewMsgRef = useRef();
-  const [tourRating, setTourRating] = useState();
+  const [tourRating, setTourRating] = useState(null);
+  const [nearbyPlaces, setNearbyPlaces] = useState([]); // ✅ AI Places Storage
+
   const { id } = useParams();
 
   useEffect(() => {
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  const { apiData: tour, error } = useFetch(`${BASE_URL}/tour/${id}`, {
+  const { apiData: tour } = useFetch(`${BASE_URL}/tour/${id}`, {
     method: "GET",
   });
+
   const {
     title = "",
     photo = "",
     desc = "",
     price = "",
-    reviews = "",
+    reviews = [],
     city = "",
     distance = "",
     maxGroupSize = "",
     address = "",
   } = tour || {};
+
   const reviewsArray = Array.isArray(reviews) ? reviews : [];
-  const { totalRating, avgRating } = CalculateAvg(reviewsArray);
-  const options = { day: "numeric", month: "long", year: "numeric" };
+  const { avgRating } = CalculateAvg(reviewsArray);
+  const dateFormat = { day: "numeric", month: "long", year: "numeric" };
+
+  // ✅ Call AI API to get nearest places when city & address arrive
+  useEffect(() => {
+    const generatePlacesFromAI = async () => {
+      try {
+        const res = await axios.post(
+          "http://localhost:3050/api/ai/generate",
+          {
+            prompt: `
+          Provide only JSON array of 10 nearest tourist places around:
+          City: ${city}
+          Address: ${address}
+
+          Format strictly like:
+          [
+            {"place": "Place Name 1"},
+            {"place": "Place Name 2"}
+          ]
+          `,
+          },
+          { withCredentials: true },
+        );
+
+        let textResponse = res.data.response.parts[0].text; // <--- contains backticks
+
+        console.log(textResponse);
+
+        // ✅ Remove ```json ``` wrapper
+        textResponse = textResponse.replace(/```json|```/g, "").trim();
+
+        // ✅ Extract JSON safely
+        const parsed = JSON.parse(textResponse);
+        setNearbyPlaces(parsed);
+      } catch (err) {
+        console.log("AI Error:", err);
+      }
+    };
+
+    if (city && address) generatePlacesFromAI();
+  }, [city, address]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     const reviewText = reviewMsgRef.current.value;
+
+    if (!tourRating || !reviewText) {
+      toast.error("Please give rating & write a review.");
+      return;
+    }
 
     try {
       if (user) {
@@ -52,234 +99,180 @@ const TourDetails = () => {
           reviewText,
           rating: tourRating,
         };
+
         const response = await fetch(`${BASE_URL}/review/${id}`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(reviewData),
         });
+
         const result = await response.json();
         if (response.ok) {
+          toast.success("Review added!");
           window.location.reload();
-        } else {
-          toast.error(result.message);
-        }
-      }
-      if (!user || user === null || user === undefined) {
-        toast.error("Please Sign In first");
-      }
+        } else toast.error(result.message);
+      } else toast.error("Please sign in first.");
     } catch (err) {
       toast.error("Server not responding");
-      console.log(err);
     }
   };
 
   return (
-    <section className="my-4 px-12 w-full">
-      <div>
-        <div>
-          <div className="flex flex-col md:flex-row gap-6">
-            <div className="flex-shrink-0">
-              <div className="max-w-3xl max-h-[400px]  rounded-md overflow-hidden">
-                <img src={photo} alt={title} />
-              </div>
-              <div className=" my-8 overflow-hidden border-solid border-[2px] shadow-sm border-gray-200 rounded-md space-y-4 px-2 py-2 md:px-8 md:py-8 mx-auto">
-                <h2 className="text-[25px] md:text-[40px]  font-bold mb-4 text-center md:text-start text-BaseColor">
-                  {title}
-                </h2>
-                <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-12">
-                  <div className="flex items-center gap-2">
-                    <i>
-                      <FaStar />
-                    </i>
-                    <span>
-                      {avgRating} ({reviewsArray.length})
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <i>
-                      <FaMapPin />
-                    </i>
-                    <span>{address}</span>
-                  </div>
-                </div>
-                <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-12">
-                  <div className="flex items-center gap-2">
-                    <i>
-                      <FaCity />
-                    </i>
-                    <span>{city}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <i>
-                      <FaLocationDot />
-                    </i>
-                    <span>{distance}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <i>
-                      <FaDollarSign />
-                    </i>
-                    <span>Rs. {price}/per head</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <i>
-                      <FaPeopleGroup />
-                    </i>
-                    <span>{maxGroupSize}</span>
-                  </div>
-                </div>
-                <h3 className="text-[22px] text-center md:text-start md:text-[30px]">
-                  Description
-                </h3>
-                <p className="mobpara md:para">{desc}</p>
-              </div>
-
-              <div className="my-8 w-full flex justify-center">
-                <iframe
-                title="Tour Location Map"
-                src={`https://www.google.com/maps?q=${encodeURIComponent(address || city)}&output=embed`}
-                width="100%"
-                height="400"
-                style={{ border: 0, borderRadius: "10px" }}
-                allowFullScreen=""
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade">
-                </iframe>
-                </div>
-
-              <div>
-                <h3 className="text-[25px] md:text-[35px]  font-bold mb-4 text-center md:text-start ">
-                  Reviews ({reviewsArray.length} reviews)
-                </h3>
-                <form onSubmit={handleSubmit}>
-                  <div className="flex gap-1 my-2 ">
-                    <span
-                      className={
-                        tourRating === 1
-                          ? "cursor-pointer text-orange-800"
-                          : "cursor-pointer text-orange-500 hover:text-orange-800"
-                      }
-                      onClick={() => setTourRating(1)}
-                    >
-                      <i>
-                        <FaStar />
-                      </i>
-                    </span>
-                    <span
-                      className={
-                        tourRating === 2
-                          ? "cursor-pointer text-orange-800"
-                          : "cursor-pointer text-orange-500 hover:text-orange-800"
-                      }
-                      onClick={() => setTourRating(2)}
-                    >
-                      <i>
-                        <FaStar />
-                      </i>
-                    </span>
-                    <span
-                      className={
-                        tourRating === 3
-                          ? "cursor-pointer text-orange-800"
-                          : "cursor-pointer text-orange-500 hover:text-orange-800"
-                      }
-                      onClick={() => setTourRating(3)}
-                    >
-                      <i>
-                        <FaStar />
-                      </i>
-                    </span>
-                    <span
-                      className={
-                        tourRating === 4
-                          ? "cursor-pointer text-orange-800"
-                          : "cursor-pointer text-orange-500 hover:text-orange-800"
-                      }
-                      onClick={() => setTourRating(4)}
-                    >
-                      <i>
-                        <FaStar />
-                      </i>
-                    </span>
-                    <span
-                      className={
-                        tourRating === 5
-                          ? "cursor-pointer text-orange-800"
-                          : "cursor-pointer text-orange-500 hover:text-orange-800"
-                      }
-                      onClick={() => setTourRating(5)}
-                    >
-                      <i>
-                        <FaStar />
-                      </i>
-                    </span>
-                  </div>
-
-                  <div className="flex my-8 overflow-hidden gap-4 w-full  border-BaseColor border-[1px] rounded-full">
-                    <input
-                      type="text"
-                      ref={reviewMsgRef}
-                      placeholder="Share your thoughts"
-                      className="focus:outline-none w-2/3 flex-1 py-2 px-4 "
-                    />
-                    <button
-                      className="bg-BaseColor hover:bg-BHoverColor animate-fade-in duration-300 py-2 hover:px-6 px-4 my-1 mx-1 text-white rounded-full"
-                      type="submit"
-                    >
-                      Submit
-                    </button>
-                  </div>
-                </form>
-
-                <div>
-                  {reviewsArray?.map((review) => (
-                    <div className="py-3 px-4">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-full border-black border-[1px] overflow-hidden">
-                          <img src={avatar} alt="" />
-                        </div>
-                        <div>
-                          <div>
-                            <div>
-                              <h5 className="text-lg font-semibold">
-                                {review.username}
-                              </h5>
-                              <p className="text-gray-700 text-sm">
-                                {new Date(review.createdAt).toLocaleDateString(
-                                  "en-US",
-                                  options
-                                )}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center py-3 px-12 justify-between">
-                        <h5 className="text-lg">{review.reviewText}</h5>
-                        <div></div>
-                        <span className="flex items-center gap-1">
-                          {review.rating}
-                          <i>
-                            <FaStar className="text-BaseColor" />
-                          </i>
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className="w-full px-6  rounded-md flex-shrink ">
-              <Booking
-                title={title}
-                price={price}
-                avgRating={avgRating}
-                reviewsArray={reviewsArray}
-              />
-            </div>
+    <section className="px-6 md:px-12 py-8">
+      <div className="flex flex-col md:flex-row gap-10">
+        {/* LEFT SECTION */}
+        <div className="flex-1">
+          {/* Tour Image */}
+          <div className="w-full h-[280px] md:h-[400px] rounded-xl overflow-hidden shadow-md">
+            <img
+              src={photo}
+              alt={title}
+              className="w-full h-full object-cover"
+            />
           </div>
+
+          {/* Tour Info */}
+          <div className="my-8 p-6 md:p-8 border rounded-lg shadow-sm space-y-3">
+            <h2 className="text-3xl font-bold text-blue-700">{title}</h2>
+
+            <div className="flex flex-wrap items-center gap-6 text-gray-700">
+              <span className="flex items-center gap-2">
+                <FaStar className="text-yellow-500" /> {avgRating} (
+                {reviewsArray.length})
+              </span>
+              <span className="flex items-center gap-2">
+                <FaMapPin /> {address}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-6 text-gray-700">
+              <span className="flex items-center gap-2">
+                <FaCity /> {city}
+              </span>
+              <span className="flex items-center gap-2">
+                <FaLocationDot /> {distance}
+              </span>
+              <span className="flex items-center gap-2">
+                <FaDollarSign /> ₹{price}/per person
+              </span>
+              <span className="flex items-center gap-2">
+                <FaPeopleGroup /> {maxGroupSize}
+              </span>
+            </div>
+
+            <h3 className="text-2xl font-semibold mt-4">Description</h3>
+            <p className="leading-relaxed text-gray-800">{desc}.</p>
+          </div>
+
+          {/* ✅ AI GENERATED NEARBY PLACES */}
+          {/* ✅ AI GENERATED NEARBY PLACES */}
+
+          {/* Google Map */}
+          <div className="my-8 w-full h-[280px] md:h-[400px] rounded-xl overflow-hidden shadow-md">
+            <iframe
+              title="Tour Location Map"
+              src={`https://www.google.com/maps?q=${encodeURIComponent(
+                address || city,
+              )}&output=embed`}
+              allowFullScreen
+              loading="lazy"
+              className="w-full h-full border-none"
+            ></iframe>
+          </div>
+
+          {/* Reviews */}
+          <div className="mt-10">
+            <h3 className="text-3xl font-bold mb-4">
+              Reviews ({reviewsArray.length})
+            </h3>
+
+            <form onSubmit={handleSubmit}>
+              <div className="flex gap-2 text-yellow-500 text-xl cursor-pointer mb-4">
+                {[1, 2, 3, 4, 5].map((rate) => (
+                  <FaStar
+                    key={rate}
+                    onClick={() => setTourRating(rate)}
+                    className={`transition ${
+                      tourRating >= rate
+                        ? "text-yellow-700"
+                        : "hover:text-yellow-600"
+                    }`}
+                  />
+                ))}
+              </div>
+
+              <div className="flex items-center gap-3 border rounded-lg p-2 shadow-sm">
+                <input
+                  type="text"
+                  ref={reviewMsgRef}
+                  placeholder="Share your thoughts..."
+                  className="flex-1 focus:outline-none text-gray-700"
+                />
+                <button
+                  type="submit"
+                  className="bg-blue-700 hover:bg-blue-800 text-white px-5 py-2 rounded-lg"
+                >
+                  Submit
+                </button>
+              </div>
+            </form>
+
+            {reviewsArray.map((review, index) => (
+              <div key={index} className="mt-6 pb-4 border-b">
+                <div className="flex items-center gap-4">
+                  <img
+                    src={avatar}
+                    alt="user"
+                    className="w-12 h-12 rounded-full border"
+                  />
+                  <div>
+                    <h5 className="font-semibold">{review.username}</h5>
+                    <p className="text-sm text-gray-500">
+                      {new Date(review.createdAt).toLocaleDateString(
+                        "en-US",
+                        dateFormat,
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex justify-between">
+                  <p>{review.reviewText}</p>
+                  <span className="flex items-center gap-1 text-yellow-600">
+                    {review.rating} <FaStar />
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* RIGHT SIDE BOOKING CARD */}
+        <div className="w-full flex flex-col md:w-96">
+          <Booking
+            title={title}
+            price={price}
+            avgRating={avgRating}
+            reviewsArray={reviewsArray}
+          />
+          {nearbyPlaces.length > 0 && (
+            <div className="my-8 p-6 border rounded-lg shadow-md bg-gray-50">
+              <h3 className="text-2xl font-bold mb-4 text-blue-700">
+                Nearby Places
+              </h3>
+
+              <ul className="list-disc pl-6 space-y-2">
+                {nearbyPlaces.map((place, index) => (
+                  <li key={index} className="text-lg font-medium text-gray-800">
+                    {place.place}
+                    {/* <span className="text-sm text-gray-500 ml-2">
+                      ({place.distance})
+                    </span> */}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -287,69 +280,3 @@ const TourDetails = () => {
 };
 
 export default TourDetails;
-
-// import React, { useState } from 'react'
-// import tourImg from '../assets/images/gallery-04.jpg'
-// import starIcon from '../assets/images/star.png'
-// import Feedback from './Tour/TourFeedback'
-// import DoctorAbout from './Tour/TourAbout'
-
-// const TourDetails = () => {
-//   const [tab, setTab] = useState('about')
-//   return (
-//     <section>
-//       <div className='max-w-[1170px] px-5 mx-auto'>
-//         <div className='grid '>
-//           <div className='md:col-span-2'>
-//             <div className="grid grid-cols-2 items-center gap-2">
-//               <figure className="max-w-[90%] max-h-[600px]">
-//                 <img src={tourImg} className='w-full' alt="" />
-//               </figure>
-//               <div className='py-6'>
-//                 <span className="bg-[#ebb487] text-SkyBlue py-1 px-6 lg:py-2 text-[12px] leading-4 lg:text-[16px] lg:leading-7 font-semibold rounded">
-//                   Featured
-//                 </span>
-//                 <h3 className="text-HeadingColor mt-12 text-[34px] leading-9  font-bold">
-//                   Tour Name
-//                 </h3>
-//                 <div className='flex items-center py-3 gap-[6px] '>
-//                   <span className="flex items-center gap-[6px] text-[14px] leading-5 lg:text-[16px] lg:leading-7 font-semibold text-HeadingColor">
-//                     <img src={starIcon} alt="" /> 4.8
-//                   </span>
-//                   <span className='text-[14px] leading-5 lg:text-[16px] lg:leading-7 font-[400] text-TextColor'>
-//                     (272)
-//                   </span>
-//                 </div>
-//                 <p className="paragraph text-[14px] leading-6 md:text-[15px] lg:max-w-[390px]">
-//                   Lorem ipsum dolor sit amet consectetur adipisicing elit. Laudantium, facilis.
-//                 </p>
-//               </div>
-//             </div>
-
-//             <div className='mt-[50px] border-b border-solid border-[#0066ff34]' >
-//               <button onClick={() => setTab('about')}
-//               className={`${ tab === "about" && "border-b border-solid border-Color"} py-2 px-5 mr-5 text-[16px] leading-7 text-HeadingColor font-semibold`}>
-//               About
-//               </button>
-
-//               <button onClick={() => setTab('feedback')}
-//               className={`${ tab === "feedback" && "border-b border-solid border-Color"} py-2 px-5 mr-5 text-[16px] leading-7 text-HeadingColor font-semibold`}>
-//               Feedback
-//               </button>
-
-//             </div>
-
-//             <div className="mt-[50px]">
-//               {tab === 'about' && <DoctorAbout />}
-//               {tab === 'feedback' && <Feedback />}
-//             </div>
-
-//           </div>
-
-//         </div>
-//       </div>
-//     </section>
-//   )
-// }
-
-// export default TourDetails

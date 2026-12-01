@@ -20,40 +20,67 @@ const Login = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const logInHandler = async (e) => {
-    e.preventDefault();
+ const logInHandler = async (e) => {
+  e.preventDefault();
 
-    try {
-      const response = await fetch(`${BASE_URL}/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+  // EMAIL VALIDATION
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  // PASSWORD VALIDATION
+  const passwordRegex =
+  /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$/;
+
+  // CHECK EMAIL
+  if (!emailRegex.test(formData.email)) {
+    toast.error("Enter valid email address");
+    return;
+  }
+
+  // CHECK PASSWORD
+  if (!passwordRegex.test(formData.password)) {
+    toast.error(
+      "Password must contain uppercase, lowercase, number, special character and minimum 8 characters"
+    );
+    return;
+  }
+
+  setIsLoading(true);
+
+  try {
+    const response = await fetch(`${BASE_URL}/auth/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(formData),
+    });
+
+    const result = await response.json();
+
+    if (response.ok) {
+      dispatch({
+        type: "LOGIN_SUCCESS",
+        payload: {
+          user: result.data,
+          token: result.token,
+          role: result.role,
         },
-        body: JSON.stringify(formData),
       });
-      const result = await response.json();
 
-      if (response.ok) {
-        dispatch({
-          type: "LOGIN_SUCCESS",
-          payload: {
-            user: result.data,
-            token: result.token,
-            role: result.role,
-          },
-        });
-        toast.success(result.message);
+      toast.success(result.message);
 
-        {
-          result.role === "admin" ? navigate("/all-booking") : navigate("/");
-        }
-      } else {
-        toast.error(result.message);
-      }
-    } catch (err) {
-      toast.error("Server not responding");
+      result.role === "admin"
+        ? navigate("/all-booking")
+        : navigate("/");
+    } else {
+      toast.error(result.message);
     }
-  };
+  } catch (err) {
+    toast.error("Server not responding");
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   return (
     <div className="min-h-screen flex items-center justify-center px-6 bg-gray-100">

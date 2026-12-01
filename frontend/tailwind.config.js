@@ -4,7 +4,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        BaseColor: "#B71C1C",
+        BaseColor: "#A71C1C",
         GreenColor: "#388E3C",
         GrayColor: "#455A64",
         PurpleColor: "#880E4F",

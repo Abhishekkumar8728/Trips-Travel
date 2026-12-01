@@ -2,41 +2,42 @@ import React from "react";
 import Slider from "react-slick";
 import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
-import avatar1 from "../../assets/images/ava-1.jpg";
-import avatar2 from "../../assets/images/ava-2.jpg";
-import avatar3 from "../../assets/images/ava-3.jpg";
+import avatar1 from "../../assets/images/image1.jpg";
+import avatar2 from "../../assets/images/image2.jpg";
+import avatar3 from "../../assets/images/image3.jpg";
+
 
 const Testimonials = () => {
   const testimonialsData = [
     {
       pic: avatar1,
-      name: "John Doe",
+      name: "Akash Kumar",
       description:
-        "Our trip with TripsTravel was nothing short of amazing! The attention to detail, friendly guides, and unforgettable experiences made it truly special. Can't wait for the next adventure!",
+        "TripsTravel shows a strong understanding of full-stack development. The student has implemented MERN concepts effectively by integrating authentication, package management, and a recommendation module. The UI is smooth, and the functionality reflects real-world use cases. Excellent work.",
     },
     {
       pic: avatar2,
-      name: "Jane Smith",
+      name: "Abdul fater",
       description:
-        "TripsTravel exceeded my expectations. From landscapes to  encounters, every moment was a delight. The team's expertise and personalized service made the journey unforgettable.",
+        "The website is simple to use. I can easily search destinations, compare packages, and book a trip without any confusion. The filters make it quick to find options within my budget. It feels like using a professional travel portal.",
     },
     {
       pic: avatar3,
-      name: "Chris Johnson",
+      name: "Aarya Ratnam",
       description:
         "I've traveled with agencies, but TripsTravel stands out. The seamless planning, knowledgeable, and unique destinations set them apart. An incredible way to explore the world!",
     },
     {
-      pic: avatar1,
-      name: "Emily Davis",
+      pic: avatar2,
+      name: "Deepak",
       description:
         "TripsTravel made our dream vacation a reality. The carefully crafted itinerary, diverse activities, and genuine hospitality created an experience we'll cherish forever. Highly recommended!",
     },
     {
-      pic: avatar3,
-      name: "Alex Turner",
+      pic: avatar1,
+      name: "Harman",
       description:
-        "A big shoutout to the TripsTravel team for an unforgettable journey. The blend of adventure and relaxation was perfect. I'll be booking my next trip with them without a doubt.",
+        "A very well-designed MERN project. Backend APIs are structured properly, and MongoDB database management is impressive. The project follows a clean architecture and demonstrates strong knowledge of React components and Node.js server handling",
     },
   ];
 

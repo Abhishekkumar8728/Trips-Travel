@@ -1,12 +1,13 @@
 import express from "express";
 import mongoose from "mongoose";
-import bodyParser from "body-parser";
 import cors from "cors";
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import tourRoutes from "./routes/tourRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
+import contactRoutes from './controllers/contactController.js'
+import aiRoutes from './routes/aiRoutes.js'
 import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 
@@ -15,7 +16,7 @@ const app = express();
 const PORT = process.env.PORT || 3050;
 
 mongoose
-  .connect(process.env.MONGO_URL)
+  .connect(`${process.env.MONGO_URL}/trips`)
   .then(() => console.log("DB connected"))
   .catch((err) => console.log(err));
 
@@ -33,11 +34,11 @@ app.use(
         callback(new Error("Not allowed by CORS"));
       }
     },
+    credentials:true
   })
 );
 app.use(express.json());
 app.use(cookieParser());
-app.use(bodyParser.json());
 
 // Routes
 app.use("/api/auth", authRoutes);
@@ -45,6 +46,9 @@ app.use("/api/user", userRoutes);
 app.use("/api/tour", tourRoutes);
 app.use("/api/review", reviewRoutes);
 app.use("/api/booking", bookingRoutes);
+app.use("/api/contact", contactRoutes);
+app.use("/api/ai", aiRoutes);
+
 
 app.get("/", (req, res) => {
   res.send("Welcome to the Trips & Travels API!");

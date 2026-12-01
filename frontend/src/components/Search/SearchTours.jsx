@@ -38,14 +38,14 @@ const SearchTours = () => {
         <div className="container text-center">
           <h2 className="text-[30px] md:text-[40px]  font-bold mb-4 text-center">
             Find a <span className="text-BaseColor">Tour</span>
-          </h2>
+          </h2> 
           <div className="max-w-[570px] mt-[15px] mx-auto bg-gray-100  rounded-md flex items-center justify-between">
             <input
               type="search"
               ref={cityRef}
               onKeyPress={handleKeyPress}
               className="py-4 pl-4 bg-transparent w-full focus:outline-none  placeholder:text-TextColor"
-              placeholder="Search Doctor"
+              placeholder="Search Tour"
             />
             <button
               onClick={SubmitHandler}

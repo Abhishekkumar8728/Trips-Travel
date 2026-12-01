@@ -7,7 +7,7 @@ const useFetch = (url) => {
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const response = await fetch(url)
+                const response = await fetch(url);
                 
                 if(!response.ok){
                     setError('failed to fetch') 
@@ -15,6 +15,8 @@ const useFetch = (url) => {
                 }
         
                 const result = await response.json()
+                console.log(result);
+                
                 setApiData(result.data)
                 
             } catch (error) {

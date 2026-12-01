@@ -33,40 +33,65 @@ const Booking = ({ price, title, reviewsArray, avgRating }) => {
     setData((prev) => ({ ...prev, [e.target.id]: e.target.value }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+ const handleSubmit = async (e) => {
+  e.preventDefault();
 
-    try {
-      if (user) {
-        const response = await fetch(`${BASE_URL}/booking`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(data),
-        });
-        console.log(data);
-        const result = await response.json();
-        if (response.ok) {
-          toast.success("Booked");
-          navigate("/booked");
-        } else {
-          toast.error(result.message);
-        }
-      }
-      if (!user || user === null || user === undefined) {
-        toast.error("Please Sign In first");
-      }
-    } catch (err) {
-      toast.error("Server not responding");
+  // LOGIN CHECK
+  if (!user) {
+    toast.error("Please login first to book the tour");
+    navigate("/login");
+    return;
+  }
+
+  // NAME VALIDATION
+  const nameRegex = /^[A-Za-z ]{3,}$/;
+
+  if (!nameRegex.test(data.fullName)) {
+    toast.error("Enter valid full name");
+    return;
+  }
+
+  // PHONE VALIDATION
+  const phoneRegex = /^[6-9]\d{9}$/;
+
+  if (!phoneRegex.test(data.phone)) {
+    toast.error("Enter valid 10 digit mobile number");
+    return;
+  }
+
+  // MINIMUM 2 PERSON VALIDATION
+  if (Number(data.maxGroupSize) < 2) {
+    toast.error("Minimum 2 persons required for booking");
+    return;
+  }
+
+  try {
+    const response = await fetch(`${BASE_URL}/booking`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    });
+
+    const result = await response.json();
+
+    if (response.ok) {
+      toast.success("Tour booked successfully");
+      navigate("/booked");
+    } else {
+      toast.error(result.message);
     }
-  };
+  } catch (err) {
+    toast.error("Server not responding");
+  }
+};
 
   return (
     <div className="">
       <div className="flex justify-between items-center ">
         <h3 className="text-[25px] md:text-[40px]  font-bold mb-4 text-start text-BaseColor">
-          ${price} <span>/per person</span>
+          ₹{price} <span>/per person</span>
         </h3>
         <div className="flex items-center gap-2">
           <i>
@@ -91,6 +116,8 @@ const Booking = ({ price, title, reviewsArray, avgRating }) => {
               placeholder="Full Name"
               id="fullName"
               required
+              minLength={3}
+              maxLength={20}
               onChange={handleChange}
             />
           </div>
@@ -101,6 +128,8 @@ const Booking = ({ price, title, reviewsArray, avgRating }) => {
               placeholder="Contact No."
               id="phone"
               required
+              minLength={10}
+              maxLength={10}
               onChange={handleChange}
             />
           </div>
@@ -111,6 +140,7 @@ const Booking = ({ price, title, reviewsArray, avgRating }) => {
               placeholder="Number of Persons?"
               id="maxGroupSize"
               required
+              min={2}
               onChange={handleChange}
             />
           </div>
